@@ -12972,4 +12972,17 @@
   <item component="ComponentInfo{com.neverlit.idle/com.neverlit.idle.MainActivity}" drawable="app_neverlit_idle" />
   <item component="ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.DenzaLaunchActivity}" drawable="icon79e13b91" />
   <item component="ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.FeverLaunchActivity}" drawable="app_byd_fangchengbao" />
+  <package name="come.kayelianmeng" drawable="app_kaye_lianmeng" />
+  <package name="com.highcapable.purereader" drawable="app_pure_reader" />
+  <package name="top.xppya.keyvault" drawable="app_keyvault" />
+  <package name="com.lefan.signal" drawable="app_signal_detector" />
+  <package name="com.exeysoft.ruler" drawable="app_ruler" />
+  <package name="net.fglt.app" drawable="app_zhangshang_fugui" />
+  <package name="com.absinthe.anywhere_" drawable="app_anywhere" />
+  <package name="com.ChenXluk.org" drawable="app_chenaxic" />
+  <package name="xyz.llqt.fonttool" drawable="app_fonttool" />
+  <package name="io.github.shintokosei.opusetta" drawable="app_opusetta" />
+  <package name="com.simair.app" drawable="app_sim_air" />
+  <package name="com.henrikherzig.playintegritychecker" drawable="app_play_integrity_checker" />
+  <package name="com.mfxiao.wxhelper" drawable="app_wxhelper" />
 </resources>
