@@ -103,3 +103,10 @@ jobs:
       - name: 构建并校验产品
         if: hashFiles('pack.json') != '' || startsWith(github.base_ref || github.ref_name, 'pack/')
         run: ./build.sh debug
+      - name: 上传 APK 产物
+        if: hashFiles('pack.json') != '' || startsWith(github.base_ref || github.ref_name, 'pack/')
+        uses: actions/upload-artifact@v4
+        with:
+          name: toast-sketch-debug
+          path: dist/*.apk
+          if-no-files-found: error
