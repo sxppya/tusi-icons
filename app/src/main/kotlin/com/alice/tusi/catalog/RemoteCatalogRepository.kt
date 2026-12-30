@@ -227,12 +227,14 @@ class RemoteCatalogRepository(
                     )
                 }
             }
-            return CatalogData(
-                updatedAt = root.optString("updatedAt"),
-                packs = packs,
-                seriesGroups = seriesGroups,
-                categories = categories,
-                items = items,
+            return SxppyaExtras.mergeCatalog(
+                CatalogData(
+                    updatedAt = root.optString("updatedAt"),
+                    packs = packs,
+                    seriesGroups = seriesGroups,
+                    categories = categories,
+                    items = items,
+                ),
             )
         }
 
@@ -306,14 +308,16 @@ class RemoteCatalogRepository(
                     }
                 }
             }
-            return MappingBundle(
-                schemaVersion = root.optInt("schemaVersion", 1),
-                updatedAt = root.optString("updatedAt"),
-                componentToDrawable = compMap,
-                packageToDrawable = pkgMap,
-                aliases = aliasMap,
-                regionByPackage = regionMap,
-                brandColors = brandColors,
+            return SxppyaExtras.mergeMapping(
+                MappingBundle(
+                    schemaVersion = root.optInt("schemaVersion", 1),
+                    updatedAt = root.optString("updatedAt"),
+                    componentToDrawable = compMap,
+                    packageToDrawable = pkgMap,
+                    aliases = aliasMap,
+                    regionByPackage = regionMap,
+                    brandColors = brandColors,
+                ),
             )
         }
 

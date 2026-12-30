@@ -104,6 +104,13 @@ class HybridIconAssetStore(
     suspend fun loadBytes(key: IconAssetKey): ByteArray? = withContext(Dispatchers.IO) {
         if (!SAFE_ID_RE.matches(key.iconId)) return@withContext null
 
+        // 0. sxppya bundled extras (sugar style, local assets).
+        if (key.kind == IconAssetKind.MAIN && key.normalizedStyle == "sugar" && key.iconId in SxppyaExtras.ids) {
+            runCatching {
+                appContext.assets.open("sxppya/${key.iconId}.png").use { it.readBytes() }
+            }.getOrNull()?.takeIf { looksLikeImageBytes(it) }?.let { return@withContext it }
+        }
+
         // 1. Installed official APK (zero network).
         readFromInstalledApk(key)?.let { return@withContext it }
 
