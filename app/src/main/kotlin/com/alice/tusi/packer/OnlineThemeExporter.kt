@@ -156,18 +156,32 @@ object OnlineThemeExporter {
                 if (cancelled.get()) error("已取消导出")
                 installedPkgSet.add(app.packageName)
                 val src = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
-                when (src) {
-                    is ResolvedIconSource.RemoteAsset -> {
-                        remoteNeeded.add(src.key)
-                        resolvedMap[app.packageName] = src
+                // Same package may expose several launcher entries (e.g. 电话/联系人
+                // both com.android.contacts); MTZ keeps one icon per package, so an
+                // adapted source must never be overwritten by a masked/unadapted one.
+                fun rank(v: ResolvedIconSource): Int = when (v) {
+                    is ResolvedIconSource.RemoteAsset, is ResolvedIconSource.LocalFile -> 3
+                    is ResolvedIconSource.MaskedOriginal -> 2
+                    ResolvedIconSource.Unadapted -> 1
+                    ResolvedIconSource.KeepOriginal -> 0
+                }
+                val existing = resolvedMap[app.packageName]
+                if (existing == null || rank(src) > rank(existing)) {
+                    when (src) {
+                        is ResolvedIconSource.RemoteAsset -> {
+                            remoteNeeded.add(src.key)
+                            resolvedMap[app.packageName] = src
+                        }
+                        is ResolvedIconSource.LocalFile,
+                        is ResolvedIconSource.MaskedOriginal,
+                        -> resolvedMap[app.packageName] = src
+                        ResolvedIconSource.Unadapted -> if (recipe.unadaptedMask) {
+                            resolvedMap[app.packageName] = src
+                        }
+                        ResolvedIconSource.KeepOriginal -> Unit
                     }
-                    is ResolvedIconSource.LocalFile,
-                    is ResolvedIconSource.MaskedOriginal,
-                    -> resolvedMap[app.packageName] = src
-                    ResolvedIconSource.Unadapted -> if (recipe.unadaptedMask) {
-                        resolvedMap[app.packageName] = src
-                    }
-                    ResolvedIconSource.KeepOriginal -> Unit
+                } else if (src is ResolvedIconSource.RemoteAsset) {
+                    remoteNeeded.add(src.key)
                 }
             }
             val coreExtras = if (includeCoreApps) {
@@ -190,9 +204,16 @@ object OnlineThemeExporter {
             }
 
             onProgress("拉取图标 0 / ${remoteNeeded.size}", 12)
-            val fetched = assetStore.prefetch(remoteNeeded.toList()) { done, total ->
+            var fetched = assetStore.prefetch(remoteNeeded.toList()) { done, total ->
                 val pct = 12 + ((done * 58f) / total.coerceAtLeast(1)).toInt()
                 onProgress("拉取图标 $done / $total", pct)
+            }
+            // One retry pass for transient CDN failures; missing icons were
+            // previously dropped silently, leaving those apps unthemed.
+            val missingKeys = remoteNeeded.filter { it !in fetched }
+            if (missingKeys.isNotEmpty()) {
+                onProgress("重试拉取 ${missingKeys.size} 枚图标", 70)
+                fetched = fetched + assetStore.prefetch(missingKeys)
             }
             if (cancelled.get()) error("已取消导出")
 
