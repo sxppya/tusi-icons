@@ -151,6 +151,7 @@ object OnlineThemeExporter {
 
             val remoteNeeded = LinkedHashSet<IconAssetKey>()
             val resolvedMap = LinkedHashMap<String, ResolvedIconSource>()
+            val resolvedByComponent = LinkedHashMap<String, ResolvedIconSource>()
             val installedPkgSet = HashSet<String>(installedApps.size)
             for (app in installedApps) {
                 if (cancelled.get()) error("已取消导出")
@@ -164,6 +165,12 @@ object OnlineThemeExporter {
                     is ResolvedIconSource.MaskedOriginal -> 2
                     ResolvedIconSource.Unadapted -> 1
                     ResolvedIconSource.KeepOriginal -> 0
+                }
+                if (src !is ResolvedIconSource.KeepOriginal &&
+                    (src !is ResolvedIconSource.Unadapted || recipe.unadaptedMask)
+                ) {
+                    resolvedByComponent[app.flatComponent] = src
+                    if (src is ResolvedIconSource.RemoteAsset) remoteNeeded.add(src.key)
                 }
                 val existing = resolvedMap[app.packageName]
                 if (existing == null || rank(src) > rank(existing)) {
@@ -260,6 +267,33 @@ object OnlineThemeExporter {
                 iconKeys[pkg] = pkg
             }
 
+            // MIUI themes also match activity-named icons; multi-entry packages
+            // (电话/联系人) need one file per launcher activity, otherwise only
+            // one entry gets themed.
+            for ((component, src) in resolvedByComponent) {
+                val pkg = component.substringBefore('/')
+                val activity = component.substringAfter('/', "")
+                if (activity.isEmpty()) continue
+                val bytes = when (src) {
+                    is ResolvedIconSource.RemoteAsset -> fetched[src.key]?.let { raw ->
+                        if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
+                            IconTransformEngine.transformPngBytes(
+                                raw, recipe.appearanceCode, src.key.styleId, src.key.iconId,
+                                src.brandHex, src.regionBadge, canvasSize,
+                            )
+                        } else raw
+                    }
+                    is ResolvedIconSource.LocalFile -> studioRepo.localIconBytes(src.fileName)
+                    is ResolvedIconSource.MaskedOriginal,
+                    ResolvedIconSource.Unadapted,
+                    -> renderMaskedPackageBytes(context, pkg, recipe, canvasSize)
+                    ResolvedIconSource.KeepOriginal -> null
+                } ?: continue
+                val compKey = "comp_$component"
+                iconBytesByPkg[compKey] = bytes
+                iconKeys["$pkg.$activity"] = compKey
+            }
+
             for (entry in coreExtras) {
                 if (cancelled.get()) error("已取消导出")
                 if (iconKeys.size >= 1950) break
@@ -293,7 +327,8 @@ object OnlineThemeExporter {
 
             val packMeta = catalog.packById[recipe.primaryStyleId]
             val packName = (packMeta?.name ?: "吐司图标").removeSuffix("图标包")
-            val title = "$packName · ${recipe.name}"
+            val stamp = java.text.SimpleDateFormat("MMdd-HHmm", java.util.Locale.US).format(java.util.Date())
+            val title = "$packName · ${recipe.name} · $stamp"
             val orderedKeys = iconKeys.keys.toList()
             val renderer = object : ThemeArchive.Renderer {
                 override fun icon(key: String, out: OutputStream) {
