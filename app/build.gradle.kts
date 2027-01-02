@@ -18,8 +18,8 @@ android {
         applicationId = "com.alice.tusi"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.0.6-sxppya"
+        versionCode = 8
+        versionName = "1.0.7-sxppya"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

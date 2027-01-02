@@ -200,7 +200,9 @@ object OnlineThemeExporter {
                     excludedPackages = installedPkgSet,
                 ).also { extras ->
                     for (entry in extras) {
-                        if (entry.packages.isNotEmpty()) remoteNeeded.add(entry.key)
+                        if (entry.packages.isNotEmpty() || entry.components.isNotEmpty()) {
+                            remoteNeeded.add(entry.key)
+                        }
                     }
                 }
             } else {
@@ -294,11 +296,26 @@ object OnlineThemeExporter {
                 iconKeys["$pkg.$activity"] = compKey
             }
 
+            // Core extras are apps not installed yet. HyperOS launcher matches
+            // activity-named icon files, so a package-named file alone leaves a
+            // newly installed app unthemed until the theme is re-exported with
+            // the app installed. Write activity-named files for core extras
+            // too, mirroring the installed-app path above. The old 1950 cap
+            // assumed one file per extra; formats with a higher vendor limit
+            // (MTZ allows 18000 icons / 240 MB, enforced in ThemeArchive) get
+            // room for the activity duplicates.
+            val coreCap = if (format.maxIcons() <= 2000) 1950 else 8000
             for (entry in coreExtras) {
                 if (cancelled.get()) error("已取消导出")
-                if (iconKeys.size >= 1950) break
+                if (iconKeys.size >= coreCap) break
                 val remainingPkgs = entry.packages.filter { it !in iconKeys }
-                if (remainingPkgs.isEmpty()) continue
+                val remainingComps = entry.components.filter { component ->
+                    val pkg = component.substringBefore('/')
+                    val activity = component.substringAfter('/', "")
+                    activity.isNotEmpty() && pkg !in installedPkgSet &&
+                        "$pkg.${if (activity.startsWith(".")) pkg + activity else activity}" !in iconKeys
+                }
+                if (remainingPkgs.isEmpty() && remainingComps.isEmpty()) continue
                 val raw = fetched[entry.key] ?: continue
                 val finalBytes = if (IconTransformEngine.needsTransform(recipe.appearanceCode, null)) {
                     IconTransformEngine.transformPngBytes(
@@ -315,8 +332,17 @@ object OnlineThemeExporter {
                 }
                 val sharedKey = "core_${entry.itemId}"
                 iconBytesByPkg[sharedKey] = finalBytes
+                // Activity-named first: that is the file the launcher matches,
+                // so it must survive if a cap truncates the tail.
+                for (component in remainingComps) {
+                    if (iconKeys.size >= coreCap) break
+                    val pkg = component.substringBefore('/')
+                    val activity = component.substringAfter('/', "")
+                    val activityName = if (activity.startsWith(".")) pkg + activity else activity
+                    iconKeys["$pkg.$activityName"] = sharedKey
+                }
                 for (pkg in remainingPkgs) {
-                    if (iconKeys.size >= 1950) break
+                    if (iconKeys.size >= coreCap) break
                     iconKeys[pkg] = sharedKey
                 }
             }
